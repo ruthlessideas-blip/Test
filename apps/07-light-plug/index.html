@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Light Plug</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='11' fill='%23ffb23e'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header><h1>Light Plug</h1><p id="status" role="status">Simulator running. No hardware connected.</p><button id="ble">Connect leader plug</button></header>
+<canvas id="house" aria-label="Preview of eight light strands on a house"></canvas>
+<main>
+  <section><h2>Pattern</h2><div id="patterns" class="chips"></div>
+    <label>Tempo <output id="bpmOut"></output><input id="bpm" type="range" min="40" max="180"></label>
+    <label>Brightness <output id="brightOut"></output><input id="bright" type="range" min="5" max="100"></label>
+    <p class="hint">Strobe is capped at 3 flashes a second, the usual photosensitivity limit.</p></section>
+  <section><h2>Music</h2>
+    <div class="row"><button id="mic">Use microphone</button><button id="demo">Play test beat</button></div>
+    <div class="meters"><div><i id="mBass"></i><span>Bass</span></div><div><i id="mMid"></i><span>Mid</span></div><div><i id="mHigh"></i><span>High</span></div></div></section>
+  <section class="wide"><h2>Plugs</h2><div id="plugs"></div>
+    <p class="hint">Use <b>Snap only</b> for any strand not marked dimmable. Cheap LED strands can flicker or overheat when dimmed.</p></section>
+  <section class="wide"><h2>Firmware</h2><p>Downloads leader and follower code for ESP32 with your current settings.</p>
+    <button id="export" class="primary">Download firmware</button>
+    <p class="hint warn">These plugs switch 120V mains. Prove the code on a low-voltage bench rig first, and have the AC board and outdoor enclosure checked by someone qualified before plugging it in.</p></section>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
