@@ -1,0 +1,9 @@
+{
+  "name": "fitshuffle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "build": "vite build", "dev": "vite build && wrangler dev", "deploy": "vite build && wrangler deploy", "test": "node --test" },
+  "dependencies": { "@imgly/background-removal": "^1.7.0", "onnxruntime-web": "1.21.0" },
+  "devDependencies": { "vite": "^7.0.0", "wrangler": "^4.20.0" }
+}

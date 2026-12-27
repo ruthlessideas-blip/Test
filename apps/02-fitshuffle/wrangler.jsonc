@@ -1,0 +1,10 @@
+{
+  // Separate from the live "fitlink" Worker on purpose. Deploying this does not touch it.
+  "name": "fitshuffle",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "dist", "run_worker_first": ["/api/*"] },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } }],
+  "dev": { "port": 5102 }
+  // Photo search needs a free Serper key: npx wrangler secret put SERPER_API_KEY
+}

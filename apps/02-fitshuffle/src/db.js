@@ -1,0 +1,4 @@
+// Everything stays on this device, in IndexedDB. Cutouts are stored once and never recomputed.
+const open = new Promise((ok, no) => { const r = indexedDB.open('fitshuffle', 1); r.onupgradeneeded = () => { r.result.createObjectStore('items', { keyPath: 'id' }); r.result.createObjectStore('looks', { keyPath: 'id' }); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const run = async (store, mode, fn) => { const db = await open; return new Promise((ok, no) => { const t = db.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); };
+export const all = s => run(s, 'readonly', o => o.getAll()), put = (s, v) => run(s, 'readwrite', o => o.put(v)), del = (s, id) => run(s, 'readwrite', o => o.delete(id));
