@@ -1,7 +1,0 @@
-node_modules
-dist
-.wrangler
-data
-__pycache__
-shots
-.dev.vars

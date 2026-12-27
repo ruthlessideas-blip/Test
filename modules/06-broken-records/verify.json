@@ -1,0 +1,25 @@
+{
+  "start": [
+    "npx",
+    "wrangler",
+    "dev",
+    "--port",
+    "{port}",
+    "--inspector-port",
+    "0",
+    "--persist-to",
+    "{tmp}"
+  ],
+  "routes": [
+    {
+      "name": "sign-in",
+      "path": "/",
+      "expect": "form"
+    },
+    {
+      "name": "plugins",
+      "path": "/plugins",
+      "expect": "h1"
+    }
+  ]
+}

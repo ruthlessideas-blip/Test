@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "target": "es2023", "lib": ["es2023", "dom"], "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"], "skipLibCheck": true
+  },
+  "include": ["shared/**/*.ts", "src/**/*.ts", "modules/*/{src,server,worker,lib}/**/*.ts"],
+  "exclude": ["**/node_modules"]
+}

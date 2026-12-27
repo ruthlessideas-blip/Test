@@ -1,0 +1,21 @@
+{
+  "build": true,
+  "start": [
+    "npx",
+    "wrangler",
+    "dev",
+    "--port",
+    "{port}",
+    "--inspector-port",
+    "0",
+    "--persist-to",
+    "{tmp}"
+  ],
+  "routes": [
+    {
+      "name": "closet",
+      "path": "/",
+      "expect": ".add"
+    }
+  ]
+}

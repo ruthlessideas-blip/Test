@@ -1,0 +1,16 @@
+{
+  "start": [
+    "node",
+    "server.mjs"
+  ],
+  "env": {
+    "DATA": "{tmp}"
+  },
+  "routes": [
+    {
+      "name": "home",
+      "path": "/",
+      "expect": "#styles .st"
+    }
+  ]
+}
