@@ -15,7 +15,7 @@ const phone = matchMedia('(pointer:coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, phone ? 1.5 : 2));
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.5, 60000);
-const world = buildWorld(scene, renderer), jet = buildJet(); scene.add(jet);
+const world = buildWorld(scene, renderer, phone), jet = buildJet(); scene.add(jet);
 const trails = [new Trail(), new Trail()]; trails.forEach(t => scene.add(t.mesh));
 
 const course = rings(), ringGeo = new THREE.TorusGeometry(70, 3.2, 12, 64), ringMat = new THREE.MeshStandardMaterial({ color: 0x331200, emissive: 0xff5a14, emissiveIntensity: 2.4 }), dimMat = new THREE.MeshStandardMaterial({ color: 0xe8edf2, roughness: 0.4 });
@@ -43,7 +43,8 @@ let s = { ...START }, next = 0, clock = 0, state = 'menu', cockpit = false, mute
 const camPos = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3();
 const say = t => { $('msg').textContent = t; };
 function reset() { s = { ...START }; next = 0; clock = 0; trails.forEach(t => t.clear()); place(); camPos.copy(jet.position).add(new THREE.Vector3(0, 6, 30)); hoops.forEach((h, i) => { h.visible = true; h.material = i === 0 ? ringMat : dimMat; }); say(''); }
-function place() { jet.position.set(s.x, s.y, s.z); e.set(s.pitch, s.yaw, -s.roll); jet.quaternion.setFromEuler(e); }
+const inside = (on, panel = jet.userData.cockpit) => { panel.visible = on; jet.userData.canopy.visible = !on; };
+function place() { jet.position.set(s.x, s.y, s.z); e.set(s.pitch, s.yaw, -s.roll); jet.quaternion.setFromEuler(e); jet.updateMatrixWorld(); }
 function fly() { reset(); state = 'fly'; document.body.classList.remove('menu'); $('start').hidden = true; $('start').style.display = 'none'; engine.start(); engine.mute(muted); }
 document.body.classList.add('menu'); reset();
 
@@ -67,11 +68,12 @@ function update(dt, t) {
     else if (through(s, course[next])) { hoops[next].visible = false; next++; if (next === course.length) { state = 'done'; const b = best(); if (!b || clock < b) localStorage.setItem('jet-best', clock); say(`Finished in ${clock.toFixed(1)}s. ${!b || clock < b ? 'New best.' : `Best is ${b.toFixed(1)}s.`} Press Enter or tap to go again.`); } else hoops[next].material = ringMat; }
     else say(s.out ? 'Turn back to the course' : '');
     const pull = Math.max(0, Math.min(1, (s.g - 3) / 3)); trails.forEach((tr, i) => tr.push(v.copy(jet.userData.tips[i]).applyMatrix4(jet.matrixWorld), pull, camera));
-  } else if (state === 'menu') { jet.position.set(0, 900, 5200); e.set(0.06, 0.5 + Math.sin(t * 0.2) * 0.05, -0.28 + Math.sin(t * 0.5) * 0.05); jet.quaternion.setFromEuler(e); }
+  } else if (state === 'menu') { jet.position.set(0, 900, 5200); e.set(0.06, 0.5 + Math.sin(t * 0.2) * 0.05, -0.28 + Math.sin(t * 0.5) * 0.05); jet.quaternion.setFromEuler(e); jet.updateMatrixWorld(); }
+  inside(cockpit && state !== 'menu');
   // Pass 6: camera with lag, bank, speed-based FOV and boost shake.
   const fast = Math.max(0, (s.speed - 190) / 140); shake = Math.max(input.boost && state === 'fly' ? 0.25 : 0, shake * Math.exp(-dt * 3));
   if (state === 'menu') { camera.position.set(-13, 903, 5191); camera.up.set(0, 1, 0); camera.lookAt(2, 900.6, 5201); fov = innerWidth < innerHeight ? 75 : 48; }
-  else if (cockpit) { camera.position.copy(v.set(0, 1.15, -5.2).applyMatrix4(jet.matrixWorld)); camera.quaternion.copy(jet.quaternion); fov = 72 + fast * 12; }
+  else if (cockpit) { camera.position.copy(v.set(0, 1.2, -4.1).applyMatrix4(jet.matrixWorld)); camera.quaternion.copy(jet.quaternion); fov = 72 + fast * 12; }
   else {
     v.set(0, 4.2, 22).applyQuaternion(jet.quaternion).add(jet.position); const lag = 1 - Math.exp(-dt * 7); camPos.add(v.clone().sub(camPos).multiplyScalar(lag));
     camPos.addScaledVector(v.set(0, 0, -1).applyQuaternion(jet.quaternion), s.speed * dt * (state === 'fly' ? 1 - lag : 0)); camera.position.copy(camPos); camera.up.set(0, 1, 0).applyQuaternion(jet.quaternion).lerp(new THREE.Vector3(0, 1, 0), 0.5); camera.lookAt(v.set(0, 1.5, -30).applyQuaternion(jet.quaternion).add(jet.position)); fov = 60 + fast * 16;
@@ -84,7 +86,7 @@ function update(dt, t) {
 }
 function draw(t) {
   world.sun.target.position.copy(jet.position); world.sun.position.copy(jet.position).addScaledVector(SUN, 1500);
-  world.water.material.normalMap?.offset.set(t * 0.004 % 1, t * 0.003 % 1); film.uniforms.t.value = t % 10;
+  kept.w.userData.t.value = t % 1000; film.uniforms.t.value = t % 10;
   real ? composer.render() : renderer.render(scene, camera);
 }
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -102,7 +104,7 @@ requestAnimationFrame(loop);
 window.__inspect = (view, realOn) => {
   frozen = true; state = 'fly'; realism(realOn); document.body.classList.add('menu'); $('start').style.display = 'none'; Object.assign(s, START, { x: 500, z: 3600, y: 620, yaw: 0.5, roll: -0.35, pitch: 0.05 }); place(); jet.updateMatrixWorld();
   jet.userData.flames.forEach((f, i) => { if (i % 2) return; f.scale.z = 4; f.material.uniforms.p.value = 0.8; });
-  const [p, l, f] = [[[0, 4.2, 22], [0, 1.5, -30], 60], [[-11, 2.5, -11], [0, 0, 0], 45], [[9, 5, 15], [0, 0, 0], 45], [[0, 1.15, -5.2], [0, 1, -100], 72], [[-60, 260, 260], [0, -80, -300], 60]][view];
-  camera.position.copy(new THREE.Vector3(...p).applyMatrix4(jet.matrixWorld)); camera.up.set(0, 1, 0); camera.lookAt(new THREE.Vector3(...l).applyMatrix4(jet.matrixWorld)); camera.fov = f; camera.updateProjectionMatrix(); draw(1); return renderer.info.render.triangles;
+  const [p, l, f] = [[[0, 4.2, 22], [0, 1.5, -30], 60], [[-11, 2.5, -11], [0, 0, 0], 45], [[9, 5, 15], [0, 0, 0], 45], [[0, 1.2, -4.1], [0, 1, -100], 72], [[-60, 260, 260], [0, -80, -300], 60]][view];
+  camera.position.copy(new THREE.Vector3(...p).applyMatrix4(jet.matrixWorld)); camera.up.set(0, 1, 0); camera.lookAt(new THREE.Vector3(...l).applyMatrix4(jet.matrixWorld)); camera.fov = f; camera.updateProjectionMatrix(); inside(view === 3); if (view === 3) camera.quaternion.copy(jet.quaternion); renderer.info.autoReset = false; renderer.info.reset(); draw(1); return { triangles: renderer.info.render.triangles, calls: renderer.info.render.calls };
 };
 window.__state = () => ({ ...s, state, next });
