@@ -20,14 +20,16 @@ export function watertight({ v, t }) {
   return vol > 0;
 }
 
-export function build(wasm, grid, line, { size, boost, trail }) {
+/** `lines` is a list of separate stretches of trail. */
+export function build(wasm, grid, lines, { size, boost, trail }) {
   const { Manifold, CrossSection, Mesh } = wasm, junk = [], own = x => { junk.push(x); return x; };
   const solid = lift => { const m = slab(grid, size, boost, lift); return own(new Manifold(new Mesh({ numProp: 3, vertProperties: m.v, triVerts: m.t }))); };
   const plain = m => { const g = m.getMesh(); let v = g.vertProperties; if (g.numProp !== 3) { v = new Float32Array(g.numVert * 3); for (let i = 0; i < g.numVert; i++) for (let k = 0; k < 3; k++) v[i * 3 + k] = g.vertProperties[i * g.numProp + k]; } return { v: new Float32Array(v), t: new Uint32Array(g.triVerts) }; };
   try {
-    const land = solid(0); if (!line?.length) return { terrain: plain(land), trail: null, joined: plain(land) };
-    const k = size / (2 * grid.half), r = trail / 2, dot = own(CrossSection.circle(r, 16)), dots = line.map(p => own(dot.translate([p[0] * k, p[1] * k])));
-    const flat = own(CrossSection.union(dots.slice(1).map((d, i) => own(CrossSection.hull([dots[i], d])))));
+    const land = solid(0); if (!lines.length) return { terrain: plain(land), trail: null, joined: plain(land) };
+    const k = size / (2 * grid.half), r = trail / 2, dot = own(CrossSection.circle(r, 16));
+    const pills = lines.flatMap(line => { const dots = line.map(p => own(dot.translate([p[0] * k, p[1] * k]))); return dots.slice(1).map((d, i) => own(CrossSection.hull([dots[i], d]))); });
+    const flat = own(CrossSection.union(pills));
     const room = own(CrossSection.square([size - 0.8, size - 0.8], true)), path = own(flat.intersect(room));
     const tall = own(path.extrude(size * 4)), cut = own(own(tall.intersect(solid(RAISE))).subtract(solid(-INLAY)));
     if (cut.isEmpty()) throw new Error('The trail does not cross this patch of ground.');

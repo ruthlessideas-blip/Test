@@ -1,14 +1,20 @@
 // GPX, elevation tiles and grids. No DOM or three.js here, so it runs in tests and workers.
 const R = 6378137, rad = Math.PI / 180;
+const metres = (a, b) => Math.hypot((a.lng - b.lng) * Math.cos(a.lat * rad), a.lat - b.lat) * rad * R;
+/** The hike as separate stretches. A pause under 100 m is joined. A longer gap was not walked, so it stays a gap. */
 export function parseGpx(text) {
-  const pts = [];
-  for (const [, tag, attrs] of text.matchAll(/<(?:\w+:)?(trkpt|rtept)\b([^>]*)>/g)) {
+  const all = { trkpt: [], rtept: [] }; let fresh = true;
+  for (const [, tag, attrs] of text.matchAll(/<(?:\w+:)?(trkseg|trkpt|rtept|rte)\b([^>]*)>/g)) {
+    if (tag === 'trkseg' || tag === 'rte') { fresh = true; continue; }
     const lat = +(attrs.match(/\blat\s*=\s*["']([^"']+)/) || [])[1], lng = +(attrs.match(/\blon\s*=\s*["']([^"']+)/) || [])[1];
-    if (Math.abs(lat) <= 85 && Math.abs(lng) <= 180) pts.push({ lat, lng, tag });
+    if (!(Math.abs(lat) <= 85 && Math.abs(lng) <= 180)) continue;
+    const list = all[tag], end = list.at(-1)?.at(-1), p = { lat, lng };
+    if (!end || (fresh && metres(end, p) > 100)) list.push([p]); else list.at(-1).push(p);
+    fresh = false;
   }
-  const track = pts.filter(p => p.tag === 'trkpt'), out = track.length > 1 ? track : pts;
-  if (out.length < 2) throw new Error('That file has no track in it. Export the hike as a GPX track and try again.');
-  return out.map(({ lat, lng }) => ({ lat, lng }));
+  const real = list => list.filter(s => s.length > 1), out = real(all.trkpt).length ? real(all.trkpt) : real(all.rtept);
+  if (!out.length) throw new Error('That file has no track in it. Export the hike as a GPX track and try again.');
+  return out;
 }
 export function boxAround(points) {
   const la = points.map(p => p.lat), ln = points.map(p => p.lng), [a, b, c, d] = [min(la), max(la), min(ln), max(ln)], lat = (a + b) / 2, lng = (c + d) / 2;

@@ -15,10 +15,11 @@ const grid = (box, n) => { const k = [box.lat, box.lng, box.km, n].join(); if (!
 let last = null;
 const jobs = {
   async trophy({ box, gpx, route, opts }) {
-    let line = null; if (gpx) { const pts = parseGpx(gpx); box = boxAround(pts); line = pts.map(p => toLocal(p, box)); }
-    const g = await grid(box, 220); if (route) line = routeToTop(await grid(box, 140));
-    let km = 0; if (line) { for (let i = 1; i < line.length; i++) km += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) / 1000; line = simplify(line, 2 * g.half / opts.size * 0.12); }
-    last = build(await ready, g, line, opts);
+    let lines = []; if (gpx) { const parts = parseGpx(gpx); box = boxAround(parts.flat()); lines = parts.map(s => s.map(p => toLocal(p, box))); }
+    const g = await grid(box, 220); if (route) lines = [routeToTop(await grid(box, 140))];
+    let km = 0; for (const l of lines) for (let i = 1; i < l.length; i++) km += Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) / 1000;
+    lines = lines.map(l => simplify(l, 2 * g.half / opts.size * 0.12));
+    last = build(await ready, g, lines, opts);
     if (!watertight(last.terrain) || (last.trail && !watertight(last.trail))) throw new Error('This shape has gaps and would not print. Try a different width or trail size.');
     let lo = Infinity, hi = -Infinity; for (const v of g.h) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
     return { terrain: last.terrain, trail: last.trail, km, lo, hi, wide: 2 * g.half / 1000 };
