@@ -3,3 +3,4 @@ dist
 .wrangler
 data
 __pycache__
+shots

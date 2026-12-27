@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Jet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2l3 12 11 7v3l-11-3-1 6 3 3h-10l3-3-1-6-11 3v-3l11-7z' fill='%23456'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div><b id="spd"></b><span>knots</span></div><div><b id="alt"></b><span>feet</span></div><div><b id="ring"></b><span>rings</span></div><div><b id="time"></b><span>time</span></div></div>
+<p id="msg" role="status"></p>
+<div id="tools"><button id="cam">Cockpit view</button><button id="real">Realism off</button><button id="snd">Sound on</button></div>
+<div id="stick" aria-hidden="true"><i></i></div><button id="boost" aria-label="Boost">Boost</button>
+<div id="start"><h1>Jet</h1><p>Fly through all 12 rings as fast as you can.</p><button id="go">Fly</button><p class="keys">Arrow keys or WASD steer. Down pulls up. Shift boosts, Space slows, C changes camera.</p></div>
+<script type="module" src="/src/main.js"></script>
+</body></html>
