@@ -23,8 +23,9 @@ const NEG = /\b((?:do|does|did|is|are|was|were|can|will|should|would|could|has|h
 const OPP = [['increase', 'reduce'], ['increase', 'decrease'], ['increase', 'lower'], ['raise', 'lower'], ['better', 'worse'], ['always', 'never'], ['improve', 'hurt'], ['improve', 'harm'], ['help', 'hurt'], ['more', 'less'], ['faster', 'slower'], ['good', 'bad'], ['before', 'after'], ['early', 'late'], ['cheap', 'expensive'], ['best', 'worst'], ['start', 'stop']];
 const has = (t, w) => new RegExp(`\\b${w}(s|d|es|ed|ing)?\\b`, 'i').test(t);
 /** Pairs of statements about the same thing that point opposite ways. Finds candidates; a person decides. */
-export function contradictions(notes) {
-  const all = notes.flatMap(n => sentences(n.body).slice(0, 80).map(text => ({ path: n.path, title: n.title, text }))), v = vectors(all.map(s => s.text)), by = new Map(), out = [];
+export const statements = notes => notes.flatMap(n => sentences(n.body).slice(0, 80).map(text => ({ path: n.path, title: n.title, text })));
+export function contradictions(notes, close) {
+  const all = statements(notes), v = vectors(all.map(s => s.text)), by = new Map(), out = [];
   v.forEach((m, i) => { for (const w of m.keys()) by.has(w) ? by.get(w).push(i) : by.set(w, [i]); });
   v.forEach((m, i) => {
     const near = new Map(); for (const w of m.keys()) if (by.get(w).length < 200) for (const j of by.get(w)) if (j > i) near.set(j, (near.get(j) || 0) + 1);
@@ -35,6 +36,11 @@ export function contradictions(notes) {
       out.push({ key: [a, b].map(s => s.path + '::' + s.text).sort().join('||'), a, b, sim, why: opp ? `"${opp[0]}" against "${opp[1]}"` : 'one says it, the other denies it' });
     }
   });
+  // `close(i, j)` scores meaning, so it also finds clashes that share few words.
+  if (close) {
+    const seen = new Set(out.map(t => t.key)), flag = all.slice(0, 1500).map(s => ({ neg: NEG.test(s.text), opp: OPP.map(([x, y]) => has(s.text, x) - has(s.text, y)) }));
+    flag.forEach((f, i) => { for (let j = i + 1; j < flag.length; j++) { const g = flag[j], a = all[i], b = all[j]; if (a.path === b.path) continue; const o = f.opp.findIndex((x, k) => x && x === -g.opp[k]); if ((o >= 0) === (f.neg !== g.neg)) continue; const sim = close(i, j); if (sim < 0.5) continue; const key = [a, b].map(s => s.path + '::' + s.text).sort().join('||'); if (!seen.has(key)) out.push({ key, a, b, sim, why: o >= 0 ? `"${OPP[o][0]}" against "${OPP[o][1]}"` : 'one says it, the other denies it' }); } });
+  }
   return out.sort((x, y) => y.sim - x.sim).slice(0, 40);
 }
 
@@ -63,8 +69,12 @@ export function gradeAnswer(body, answer) {
   return { score, missed, vague, by: 'key terms' };
 }
 
-export function atomize(text, max = 12) {
-  const parts = []; let head = ''; for (const block of text.replace(/\r/g, '').split(/\n{2,}/)) { const h = block.match(/^#{1,6}\s+(.+)$/m); if (h) head = h[1].trim(); const b = block.replace(/^#{1,6}\s+.+$/gm, '').trim(); if (b.length < 60) continue; const last = parts.at(-1); if (last && last.head === head && last.text.length + b.length < 700) last.text += '\n\n' + b; else parts.push({ head, text: b }); }
-  return parts.slice(0, max).map(p => ({ title: (p.head || p.text.split(/(?<=[.!?])\s/)[0]).replace(/[*_`[\]]/g, '').slice(0, 70).trim(), text: p.text }));
+// Contents lists, page numbers and link dumps: few real words, or no sentence.
+const junk = b => (b.match(/\b[a-zA-Z]{2,}\b/g) || []).join('').length < b.replace(/\s/g, '').length * 0.72 || (b.match(/(\. ?){4,}|\b\d+(\.\d+)+\.? /g) || []).length > b.length / 120;
+/** `about` is the page title, used for text that comes before the first heading. */
+export function atomize(text, max = 12, about = '') {
+  const parts = []; let head = ''; for (const block of text.replace(/\r/g, '').split(/\n{2,}/)) { const h = block.match(/^#{1,6}\s+(.+)$/m); if (h) head = h[1].trim(); const b = block.replace(/^#{1,6}\s+.+$/gm, '').trim(); if (b.length < 60 || junk(b)) continue; const last = parts.at(-1); if (last && last.head === head && last.text.length + b.length < 700) last.text += '\n\n' + b; else parts.push({ head, text: b }); }
+  const clean = t => t.replace(/[*_`[\]]/g, '').replace(/\s+/g, ' ').trim(), short = (t, n) => { t = clean(t); return t.length <= n ? t : t.slice(0, n).replace(/\s+\S*$/, '').replace(/[,;:.]$/, ''); };
+  const heads = new Map(); return parts.slice(0, max).map(p => { const first = p.text.split(/(?<=[.!?])\s/)[0], head = p.head || about, n = heads.get(head) || 0; heads.set(head, n + 1); return { title: !head ? short(first, 70) : n ? `${short(head, 28)}: ${short(first, 48)}` : short(head, 70), text: p.text }; });
 }
 export const slug = t => t.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'note';

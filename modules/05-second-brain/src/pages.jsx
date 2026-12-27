@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { api, useApi } from './lib.js';
 const Mind = lazy(() => import('./Mind.jsx'));
 const Wait = ({ error }) => <p className="quiet">{error || 'Loading…'}</p>, file = p => p.split('/').pop().replace(/\.md$/, '').replace(/-/g, ' ');
@@ -20,7 +20,7 @@ export function Ingest({ open, refresh }) {
     <form onSubmit={e => { e.preventDefault(); send({ url }); }}><label>Link<input type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://" /></label><button className="main" disabled={a.busy}>Read link</button></form>
     <label>PDF<input type="file" accept="application/pdf" disabled={a.busy} onChange={e => { pdf(e.target.files[0]); e.target.value = ''; }} /></label>
     <form onSubmit={e => { e.preventDefault(); send({ text }); }}><label>Or paste text<textarea rows={6} required value={text} onChange={e => setText(e.target.value)} /></label><button disabled={a.busy}>Make notes</button></form>
-    <p role="status">{a.busy ? 'Reading…' : a.msg}</p>{r && <><p>{r.made.length} notes and {r.cards} flashcards.</p><ul className="plain">{r.made.map(p => <li key={p}><button className="text" onClick={() => open(p)}>{file(p)}</button></li>)}</ul></>}</>;
+    <p role="status">{a.busy ? 'Reading…' : a.msg}</p>{r && <><p>{r.made.length} notes and {r.cards} flashcards.{r.left > 0 && ` This was long, so only the first ${r.made.length} parts became notes. ${r.left} are left.`}</p><ul className="plain">{r.made.map(p => <li key={p}><button className="text" onClick={() => open(p)}>{file(p)}</button></li>)}</ul></>}</>;
 }
 
 export function Reorganize({ open, refresh }) {
@@ -35,7 +35,7 @@ export function Reorganize({ open, refresh }) {
 
 export function Tensions({ open, refresh }) {
   const [d, load, err] = useApi('tensions'), a = useDo(async () => { await load(); refresh(); }); if (!d) return <Wait error={err} />;
-  return <><h1>Tensions</h1><p className="lead">Places where two notes seem to disagree. This looks at wording, so it misses some and flags a few wrongly.</p><p role="status">{a.msg}</p>{!d.length && <p>Nothing disagrees right now.</p>}{d.map(t => <Tension key={t.key} t={t} a={a} open={open} />)}</>;
+  return <><h1>Tensions</h1><p className="lead">Places where two notes seem to disagree. It misses some and flags a few wrongly, so you decide.</p><p role="status">{a.msg}</p>{!d.length && <p>Nothing disagrees right now.</p>}{d.map(t => <Tension key={t.key} t={t} a={a} open={open} />)}</>;
 }
 function Tension({ t, a, open }) {
   const [how, set] = useState(''), [text, setText] = useState(''), send = (h, x) => a.go(() => api('tension', { key: t.key, how: h, text: x }), { merge: 'Both notes now say the same thing.', reconcile: 'Saved a note to your inbox that links both.', 'false-positive': 'Marked as not a conflict.' }[h]);
@@ -49,6 +49,7 @@ export function Learn({ start, open }) {
   return <><h1>Learn</h1><h2>Flashcards</h2>{c ? <div className="card"><p className="q">{c.q}</p>{show ? <><p>{c.a}</p><div className="acts">{[['Forgot', 1], ['Hard', 3], ['Good', 4], ['Easy', 5]].map(([l, n]) => <button key={l} disabled={a.busy} onClick={() => a.go(() => api('review', { id: c.id, grade: n }), r => `Back in ${r.days} day${r.days === 1 ? '' : 's'}.`).then(() => setShow(false))}>{l}</button>)}</div></> : <button className="main" onClick={() => setShow(true)}>Show answer</button>}<p className="quiet">{d.due.length} due</p></div> : <p>No cards due. Pick a note below to make some.</p>}
     <h2>Explain it back</h2><label>Note<select value={path} onChange={e => { setPath(e.target.value); setG(null); setAns(''); }}><option value="">Choose a note</option>{d.notes.map(n => <option key={n.path} value={n.path}>{n.title}{n.mastery != null ? ` (${n.mastery}/5)` : ''}</option>)}</select></label>
     {path && <><div className="acts"><button onClick={() => a.go(() => api('cards', { path }), r => r.added ? `Added ${r.added} cards.` : 'No new cards found in that note.')}>Make flashcards</button><button onClick={() => open(path)}>Read the note</button></div><form onSubmit={async e => { e.preventDefault(); const r = await a.go(() => api('explain', { path, answer: ans })); if (r) setG(r); }}><label>In your own words, without looking<textarea rows={5} required value={ans} onChange={e => setAns(e.target.value)} /></label><button className="main" disabled={a.busy}>{a.busy ? 'Grading…' : 'Grade me'}</button></form></>}
+    {!path && <ul className="known">{[...d.notes].sort((x, y) => (x.mastery ?? -1) - (y.mastery ?? -1)).map(n => <li key={n.path}><button onClick={() => { setPath(n.path); setG(null); setAns(''); }}><b>{n.title}</b><span>{n.mastery == null ? 'Not tried yet' : `${n.mastery} out of 5`}</span><i style={{ '--v': (n.mastery ?? 0) / 5 }} /></button></li>)}</ul>}
     <p role="status">{a.msg}</p>{g && <div className="grade"><b>{g.score} out of 5</b>{g.feedback && <p>{g.feedback}</p>}{g.vague.length > 0 && <p>Too vague: {g.vague.join(', ')}</p>}{g.missed.length > 0 && g.score < 5 && <p>You left out: {g.missed.join(', ')}</p>}<p className="quiet">{g.by === 'AI' ? 'Graded by your AI model.' : 'Graded by which key terms you used. Connect an AI model for a check of the ideas.'}</p></div>}</>;
 }
 
@@ -66,7 +67,9 @@ export function Projects() {
 
 export function Visuals({ notes, passage }) {
   const [path, setPath] = useState(''), [src, setSrc] = useState(passage || null), [blank, setBlank] = useState(false), [show, setShow] = useState(false), a = useDo();
-  return <><h1>Visuals</h1><p className="lead">Pick a note, or highlight a passage in one and choose “Map selection”.</p><label>Note<select value={path} onChange={e => { const p = e.target.value; setPath(p); if (p) a.go(async () => { const n = await api('note', { get: { path: p } }); setSrc({ title: n.title, text: n.body }); }); }}><option value="">{src && !path ? 'Your highlighted passage' : 'Choose a note'}</option>{notes.map(n => <option key={n.path} value={n.path}>{n.title}</option>)}</select></label>
+  const load = p => { setPath(p); if (p) a.go(async () => { const n = await api('note', { get: { path: p } }); setSrc({ title: n.title, text: n.body }); }); };
+  useEffect(() => { const n = notes.find(n => n.links.length > 1 && n.folder !== '00-inbox') || notes[0]; if (!passage && n) load(n.path); }, []); // open on a real map, not a blank page
+  return <><h1>Visuals</h1><p className="lead">Pick a note, or highlight a passage in one and choose “Map selection”.</p><label>Note<select value={path} onChange={e => load(e.target.value)}><option value="">{src && !path ? 'Your highlighted passage' : 'Choose a note'}</option>{notes.map(n => <option key={n.path} value={n.path}>{n.title}</option>)}</select></label>
     {src && <><div className="acts"><button aria-pressed={blank} onClick={() => { setBlank(!blank); setShow(false); }}>Fill in the blanks</button>{blank && <button aria-pressed={show} onClick={() => setShow(!show)}>Show answers</button>}</div><Suspense fallback={<Wait />}><Mind {...src} blank={blank} show={show} /></Suspense></>}<p role="status">{a.msg}</p></>;
 }
 
