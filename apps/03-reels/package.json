@@ -1,0 +1,9 @@
+{
+  "name": "reels",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node server.mjs", "reel": "node cli.mjs", "test": "node --test" },
+  "dependencies": { "@remotion/bundler": "4.0.551", "@remotion/renderer": "4.0.551", "react": "^19.1.0", "react-dom": "^19.1.0", "remotion": "4.0.551" }
+}
