@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PeakDrop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 28L13 6l6 11 3-5 8 16z' fill='%23d9542b'/></svg>">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<header><h1>PeakDrop</h1><nav><button data-tab="trophy" aria-pressed="true">Print a trophy</button><button data-tab="town" aria-pressed="false">Drop it in my town</button></nav></header>
+<main>
+  <aside>
+    <form id="trophy">
+      <label>Peak<select id="peak"></select></label>
+      <button type="button" id="route">Draw a route to the top</button>
+      <p class="hint">The drawn route is calculated from the slope. It is not a real trail.</p>
+      <label class="file">Or use your own hike<input id="gpx" type="file" accept=".gpx"><span>Choose a .gpx file</span></label>
+      <div class="pair"><label>Width (mm)<input id="size" type="number" min="50" max="250" value="100"></label><label>Trail (mm)<input id="trail" type="number" min="0.8" max="5" step="0.1" value="1.6"></label></div>
+      <label>Height boost <output id="exOut"></output><input id="ex" type="range" min="1" max="3" step="0.1" value="1.4"></label>
+      <div class="pair"><label>Mountain<input id="cTerrain" type="color" value="#d8d3c8"></label><label>Trail<input id="cTrail" type="color" value="#d9542b"></label></div>
+      <button type="button" id="save3mf" class="primary" disabled>3MF for Bambu or Orca</button>
+      <button type="button" id="savePrusa" disabled>3MF for PrusaSlicer</button>
+      <button type="button" id="saveStl" disabled>STL, one color</button>
+    </form>
+    <form id="town" hidden>
+      <label>Your town<input id="place" placeholder="Grand Rapids, Michigan" autocomplete="off"></label><button>Go there</button><ul id="hits"></ul>
+      <label>Mountain<select id="peak2"></select></label>
+      <label>Distance away <output id="distOut"></output><input id="dist" type="range" min="0" max="40" step="1" value="12"></label>
+      <button type="button" id="street" class="primary">Look from the street</button><button type="button" id="above">Look from above</button>
+      <p class="hint">Click the map to stand somewhere else. The mountain is true to scale, blended into the ground at its edges.</p>
+    </form>
+    <p id="status" role="status"></p>
+  </aside>
+  <section id="stage"><canvas id="view"></canvas><div id="map" hidden></div><p id="credit">Elevation: Mapzen Terrain Tiles (USGS 3DEP, SRTM and others)</p></section>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
