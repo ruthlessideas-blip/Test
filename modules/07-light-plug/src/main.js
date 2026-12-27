@@ -6,7 +6,7 @@ import { drawHouse } from './house.js';
 const $ = id => document.getElementById(id);
 const KEY = 'light-plug';
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-const scene = { pattern: 'chase', bpm: 110, brightness: 0.9, ...saved.scene };
+const scene = { pattern: 'chase', bpm: 110, brightness: 0.9, input: 'mic', artnet: false, ...saved.scene };
 const plugs = saved.plugs?.length === 8 ? saved.plugs : defaultPlugs();
 const save = () => localStorage.setItem(KEY, JSON.stringify({ scene, plugs }));
 
@@ -100,6 +100,7 @@ plugs.forEach((p, i) => {
   row.append(num, lamp, name, band, lab); $('plugs').append(row);
 });
 
+$('input').value = scene.input; $('input').onchange = e => { scene.input = e.target.value; save(); }; $('artnet').checked = scene.artnet; $('artnet').onchange = e => { scene.artnet = e.target.checked; save(); };
 $('export').onclick = () => {
   const zip = zipSync(Object.fromEntries(Object.entries(files(scene, plugs)).map(([k, v]) => [k, strToU8(v)])));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([zip], { type: 'application/zip' })); a.download = 'light-plug-firmware.zip'; a.click();

@@ -20,3 +20,4 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--lamp);vertical-al
 .plug{display:flex;gap:10px;align-items:center}.plug b{width:14px}.plug input:not([type]){flex:1;min-width:0;width:80px}.plug label{white-space:nowrap;font-size:14px}
 .plug select{padding:0 6px}.lamp{width:14px;height:14px;border-radius:50%;background:var(--lamp);flex:none}
 main p{max-width:65ch}#export{margin-top:12px}
+.pick{margin:0 0 12px}.pick select{margin-left:6px;max-width:100%}

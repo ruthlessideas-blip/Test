@@ -2,6 +2,8 @@
 // firmware.js carries the same formulas in C++; change both together.
 export const PATTERNS = ['steady', 'chase', 'wave', 'fade', 'twinkle', 'strobe', 'music'];
 export const BANDS = ['bass', 'mid', 'high'];
+/** What the leader plug listens to. The order is the firmware's AUDIO_IN number. */
+export const INPUTS = ['none', 'mic', 'line'];
 export const MAX_STROBE_HZ = 3;
 export const SNAP_AT = 0.5;
 

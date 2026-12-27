@@ -20,6 +20,8 @@
   <section class="wide"><h2>Plugs</h2><div id="plugs"></div>
     <p class="hint">Use <b>Snap only</b> for any strand not marked dimmable. Cheap LED strands can flicker or overheat when dimmed.</p></section>
   <section class="wide"><h2>Firmware</h2><p>Downloads leader and follower code for ESP32 with your current settings.</p>
+    <label class="pick">The leader plug listens to <select id="input"><option value="mic">a microphone on the board</option><option value="line">a mixer, through line-in</option><option value="none">nothing, patterns only</option></select></label>
+    <label class="pick"><input type="checkbox" id="artnet"> Let lighting software control it (Art-Net). The leader makes its own Wi-Fi, and the password is in the download.</label>
     <button id="export" class="primary">Download firmware</button>
     <p class="hint warn">These plugs switch 120V mains. Prove the code on a low-voltage bench rig first, and have the AC board and outdoor enclosure checked by someone qualified before plugging it in.</p></section>
 </main>
