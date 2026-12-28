@@ -49,7 +49,7 @@ test('jet: flying through a ring scores, hitting a rock ends the run', () => {
   for (const [kind, want] of [['ring', false], ['rock', true]]) { const h = load(), g = h.open('jet'); g.look(`objs = [{ kind: '${kind}', x: 0, y: 0, z: 20, r: 0.5, h: 1 }]`); h.play(0.7); assert.equal(g.look('dead'), want); assert.equal(g.look('rings'), want ? 0 : 1); }
 });
 test('duel: hockey reaches a winner, quick-draw punishes a false start', () => {
-  const h = load(), g = h.open('duel'); g.look('startHockey()'); h.play(400, () => { g.look('if (serveT <= 0 && !winner) { puck.x = W / 2; puck.vx = 0; puck.vy = -700; m2.x = 40; m1.x = 40 }'); return !g.look('winner'); }); assert.equal(g.look('p1'), 7);
+  const h = load(), g = h.open('duel'); g.look('startHockey()'); h.play(400, () => { g.look('if (serveT <= 0 && !winner) { puck.x = W / 2; puck.vx = 0; puck.vy = -700; m2.x = 40; m1.x = 40 }'); return !g.look('winner'); }); assert.equal(g.look('p1'), 7); assert.equal(h.saved.rta_hockey_level, '2'); assert.equal(h.saved.rta_hockey_won, '1');
   g.look('startDraw()'); g.pointerDown({ id: 1, x: 100, y: 650 }); assert.equal(g.look('draws2'), 1); assert.equal(g.look('draws1'), 0);
 });
 
@@ -75,4 +75,16 @@ test('ricochet: the hole, strokes and streak come back', () => {
 });
 test('a damaged saved run starts a fresh one', () => {
   for (const id of ['horde', 'hill', 'jet', 'rico']) { const h = load({ saved: { [`rta_run_${id}`]: '{"a":1}' } }), g = h.open(id); h.play(1); assert.ok(g, id); assert.ok(!/null|NaN/.test(h.els.hudScore.textContent), `${id} ${h.els.hudScore.textContent}`); }
+});
+test('jet: the ship follows your finger, stops with it, and does not drift', () => {
+  const h = load(), g = h.open('jet'), clear = () => g.look('objs.length = 0'); g.pointerDown({ id: 1, x: 200, y: 500 }); g.pointerMove({ id: 1, x: 260, y: 470 }); h.play(0.3, clear);
+  const [x, y, tx, ty] = g.look('[px, py, tx, ty]'); assert.ok(x > 0.8 && y > 0.4 && tx - x < 0.02 && ty - y < 0.02, `${x} ${y}`);
+  h.play(1, clear); assert.ok(Math.abs(g.look('px') - tx) < 0.001); g.pointerMove({ id: 1, x: 200, y: 500 }); h.play(0.4, clear); assert.ok(Math.abs(g.look('px')) < 0.02, 'comes straight back');
+});
+test('jet: each ring or rock is within reach of the one before', () => {
+  const h = load(), g = h.open('jet'); g.look('for (let i = 0; i < 400; i++) spawnAhead(500 + i * 50)'); const o = g.look('objs'); for (let i = 1; i < o.length; i++) assert.ok(Math.abs(o[i].x - o[i - 1].x) <= 1.5 && Math.abs(o[i].y - o[i - 1].y) <= 0.8);
+});
+test('hockey: the computer plays its side and your finger only moves yours', () => {
+  const h = load(), g = h.open('duel'); g.look('startHockey()'); g.pointerDown({ id: 1, x: 100, y: 100 }); const y = g.look('m2.y'); assert.ok(g.look('m1.y') > 350); assert.equal(g.look('m2.y'), y);
+  h.play(60, () => { assert.ok(g.look('m2.y') <= 318); return !g.look('winner'); }); assert.ok(g.look('p2') > 0, 'it scores on someone who stands still');
 });
