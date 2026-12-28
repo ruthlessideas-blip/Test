@@ -33,7 +33,7 @@
     background: var(--bg); color: var(--text);
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     overflow: hidden; overscroll-behavior: none;
-    -webkit-user-select: none; user-select: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
     touch-action: none;
   }
   button { font: inherit; color: inherit; }
@@ -119,6 +119,13 @@
     padding: 16px; background: rgba(6,8,12,.62);
   }
   #overlay.on { display: flex; }
+  #overlay .panel { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+  @media (max-height: 420px) {
+    #overlay { padding: 8px; }
+    .panel { padding: 12px; }
+    .upgrades { grid-template-columns: repeat(3, 1fr); }
+    .panel:has(.upgrades) { width: min(680px, 100%); }
+  }
   .panel {
     width: min(420px, 100%);
     background: #12151C; border: 1px solid #2A3140; border-radius: 20px;
@@ -171,7 +178,7 @@
       <button class="hudbtn icon" id="btnSound" aria-label="Sound toggle">🔊</button>
     </header>
     <div id="stage">
-      <canvas id="cv"></canvas>
+      <canvas id="cv" role="img" aria-label="Game screen"></canvas>
       <div id="overlay"></div>
     </div>
   </section>
@@ -198,7 +205,7 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!actx) actx = new AC();
-    if (actx.state === "suspended") actx.resume().catch(function () {});
+    if (actx.state !== "running") actx.resume().catch(function () {});
   }
 
   function tone(freq, dur, type, gain, slide) {
@@ -233,14 +240,23 @@
     src.start();
   }
 
+  // A crowd of hits in one moment plays once. Hundreds of overlapping sounds would stall a phone.
+  const lastPlayed = {};
+  function busy(name) {
+    const t = performance.now();
+    if (t - (lastPlayed[name] || -1e9) < 45) return true;
+    lastPlayed[name] = t;
+    return false;
+  }
+
   const SFX = {
     click() { tone(520, 0.05, "triangle", 0.05); },
-    hit() { tone(180, 0.07, "square", 0.06, 90); noiseBurst(0.05, 0.04, 800); },
-    pickup() { tone(660, 0.08, "sine", 0.06, 990); },
-    bounce() { tone(340, 0.06, "triangle", 0.07, 180); noiseBurst(0.04, 0.035, 1200); },
+    hit() { if (busy('hit')) return; tone(180, 0.07, "square", 0.06, 90); noiseBurst(0.05, 0.04, 800); },
+    pickup() { if (busy('pickup')) return; tone(660, 0.08, "sine", 0.06, 990); },
+    bounce() { if (busy('bounce')) return; tone(340, 0.06, "triangle", 0.07, 180); noiseBurst(0.04, 0.035, 1200); },
     explosion() { noiseBurst(0.28, 0.12, 180); tone(90, 0.25, "sawtooth", 0.07, 40); },
     level() { tone(523, 0.09, "sine", 0.06); setTimeout(function () { tone(659, 0.09, "sine", 0.06); }, 80); setTimeout(function () { tone(784, 0.14, "sine", 0.07); }, 160); },
-    clack() { tone(240, 0.05, "square", 0.08, 120); noiseBurst(0.035, 0.06, 1500); },
+    clack() { if (busy('clack')) return; tone(240, 0.05, "square", 0.08, 120); noiseBurst(0.035, 0.06, 1500); },
     goal() { tone(392, 0.1, "triangle", 0.07); setTimeout(function () { tone(523, 0.16, "triangle", 0.07); }, 90); },
     cup() { tone(480, 0.08, "sine", 0.06, 720); setTimeout(function () { tone(720, 0.12, "sine", 0.06); }, 70); },
     flip() { tone(440, 0.08, "triangle", 0.06, 880); },
@@ -303,6 +319,7 @@
   let raf = 0;
   let lastT = 0;
   let shake = 0;
+  const calm = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   let hitstop = 0;
   const keys = Object.create(null);
   const pointers = new Map();
@@ -345,6 +362,7 @@
   }
   function hideOverlay() {
     overlay.className = "";
+    paused = false;
     overlay.innerHTML = "";
   }
   function showOverlay(html) {
@@ -416,7 +434,9 @@
       SFX.engineStop();
     }
 
+    const CROWD = 260; // plenty on screen, and still smooth on an older phone
     function spawnEnemy(kind) {
+      if (enemies.length >= CROWD && kind !== "boss") return;
       const a = Math.random() * Math.PI * 2;
       const rad = Math.max(W, H) * 0.62 + rand(20, 90);
       const e = {
@@ -650,6 +670,11 @@
         const e = enemies[i];
         e.flash = Math.max(0, e.flash - dt);
         e.bladeCd = Math.max(0, (e.bladeCd || 0) - dt);
+        const far = Math.max(W, H) * 1.3;
+        if (dist(px, py, e.x, e.y) > far) { // outrun: comes back in from another side
+          const b = Math.random() * Math.PI * 2;
+          e.x = px + Math.cos(b) * far * 0.6; e.y = py + Math.sin(b) * far * 0.6;
+        }
         const a = Math.atan2(py - e.y, px - e.x);
         if (e.kind === "dash") {
           e.dashCd -= dt;
@@ -870,7 +895,18 @@
         return walls.every(function (w) { const c = closestOnSeg(p.x, p.y, w); return !w.inner || dist(p.x, p.y, c.x, c.y) > room; }) &&
           bumpers.every(function (u) { return dist(p.x, p.y, u.x, u.y) > room + u.r; });
       };
-      return clear(cup, cup.r + 14) && clear(start, 24);
+      if (!clear(cup, cup.r + 14) || !clear(start, 24)) return false;
+      // Flood the table from the ball. If it never reaches the cup, the hole is sealed.
+      const step = 6, room = ball ? ball.r + 1 : 10, seen = {}, todo = [[0, 0]];
+      while (todo.length) {
+        const at = todo.pop(), x = start.x + at[0] * step, y = start.y + at[1] * step, key = at[0] + "," + at[1];
+        if (seen[key]) continue;
+        seen[key] = true;
+        if (x < field.x + room || y < field.y + room || x > field.x + field.w - room || y > field.y + field.h - room || !clear({ x: x, y: y }, room)) continue;
+        if (dist(x, y, cup.x, cup.y) < step * 1.5) return true;
+        todo.push([at[0] + 1, at[1]], [at[0] - 1, at[1]], [at[0], at[1] + 1], [at[0], at[1] - 1]);
+      }
+      return false;
     }
     function dealHole(n, deal) {
       layoutField();
@@ -2054,13 +2090,21 @@
       if (mode === "hockey" && puck) {
         puck.x = clamp(puck.x, 20, W - 20);
         puck.y = clamp(puck.y, 20, H - 20);
+        m1.x = clamp(m1.x, 36, W - 36); m1.y = clamp(m1.y, H / 2 + 32, H - 38);
+        m2.x = clamp(m2.x, 36, W - 36); m2.y = clamp(m2.y, 38, H / 2 - 32);
+        [m1, m2].forEach(function (m) { m.px = m.x; m.py = m.y; });
       }
     };
 
     g.update = function (dt) {
       goalFlash = Math.max(0, goalFlash - dt);
       if (mode !== "hockey" || winner) { stepParticles(dt); return; }
-      if (serveT > 0) { serveT -= dt; stepParticles(dt); return; }
+      if (serveT > 0) {
+        serveT -= dt;
+        [m1, m2].forEach(function (m) { m.px = m.x; m.py = m.y; }); // moving during the pause is not a hit
+        stepParticles(dt);
+        return;
+      }
       puck.x += puck.vx * dt;
       puck.y += puck.vy * dt;
       puck.vx *= Math.exp(-0.15 * dt);
@@ -2367,21 +2411,31 @@
     renderHub();
   }
 
+  // Coming back to a running game waits for a tap.
+  let paused = false;
+  function pause() {
+    if (!current || paused || overlay.className === "on") return;
+    paused = true;
+    showOverlay('<div class="panel"><h3>Paused</h3><p>The game waited for you.</p><div class="rowbtns"><button class="primary" id="resume">Keep playing</button></div></div>');
+    const b = document.getElementById("resume");
+    if (b) b.onclick = function () { unlockAudio(); hideOverlay(); };
+  }
+
   function loop(now) {
+    if (!current) { raf = 0; return; }
     raf = requestAnimationFrame(loop);
     let dt = (now - lastT) / 1000;
     lastT = now;
     if (dt > 0.05) dt = 0.05;
-    if (!current) return;
     if (hitstop > 0) hitstop -= dt;
-    else {
+    else if (!paused) {
       current.update(dt);
       if (current.lateUpdate) current.lateUpdate(dt);
     }
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.save();
     if (shake > 0) {
-      ctx.translate(rand(-shake, shake), rand(-shake, shake));
+      if (!calm) ctx.translate(rand(-shake, shake), rand(-shake, shake));
       shake = Math.max(0, shake - dt * 28);
     }
     current.draw();
@@ -2417,7 +2471,7 @@
 
   window.addEventListener("keydown", function (e) {
     keys[e.code] = true;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].indexOf(e.code) >= 0) e.preventDefault();
+    if (current && e.code.indexOf("Arrow") === 0) e.preventDefault();
   });
   window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 
@@ -2436,6 +2490,7 @@
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) { if (actx) actx.resume().catch(function () {}); return; }
     letGo();
+    pause();
     if (actx) actx.suspend().catch(function () {});
   });
 
@@ -2446,7 +2501,7 @@
   window.addEventListener("orientationchange", function () { setTimeout(resize, 80); });
 
   document.addEventListener("touchmove", function (e) {
-    if (e.target === cv || (e.target.closest && e.target.closest("#play"))) e.preventDefault();
+    if (e.target.closest && e.target.closest("#play") && !e.target.closest(".panel")) e.preventDefault();
   }, { passive: false });
 
   syncSoundButtons();

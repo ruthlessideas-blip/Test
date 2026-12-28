@@ -11,8 +11,16 @@ test('horde: sparks fade and a fast screen is not easier', () => {
   const lasts = hz => { const h = load(), g = h.open('horde'); const t = h.play(200, () => { g.look('choosing = false'); return !g.look('dead'); }, hz); assert.ok(h.sparks().length < 300, `${h.sparks().length} sparks`); return t; };
   const a = lasts(60), b = lasts(120); assert.ok(a < 200 && Math.abs(a - b) < a * 0.25, `${a} s and ${b} s`);
 });
-test('ricochet: nothing blocks the cup or the ball on any screen', () => {
+test('ricochet: every hole has a way in, on any screen', () => {
   for (const [W, H] of [[390, 700], [320, 480], [800, 320], [1280, 740]]) { const g = load({ W, H }).open('rico'); for (let n = 1; n <= 100; n++) { g.look(`buildHole(${n})`); assert.ok(g.look('playable()'), `hole ${n} at ${W}x${H}`); } }
+});
+test('horde: the crowd stays at a size a phone can draw, and outrunning it does not work', () => {
+  const h = load({ seed: 5 }), g = h.open('horde'); g.look('hp = maxHp = 1e9'); h.keys.ArrowRight = true; let most = 0;
+  h.play(180, () => { g.look('choosing = false'); most = Math.max(most, g.look('enemies.length')); }); assert.ok(most <= 265, `${most}`); assert.ok(g.look('enemies.every(e => dist(px, py, e.x, e.y) < 1000)'));
+});
+test('leaving mid-game pauses it until you tap', () => {
+  const h = load(), g = h.open('hill'); h.keys.ArrowRight = true; h.play(1); h.doc.hidden = true; h.on.visibilitychange(); h.doc.hidden = false; h.on.visibilitychange();
+  const at = g.look('car.x'); h.play(1); assert.equal(g.look('car.x'), at); h.els.resume.onclick(); h.keys.ArrowRight = true; h.play(1); assert.ok(g.look('car.x') > at);
 });
 test('ricochet: turning the phone keeps the strokes and the ball on the table', () => {
   const h = load(), g = h.open('rico'); g.look('strokes = 4; ball.x = 300; ball.y = 600'); Object.assign(h.size, { W: 800, H: 320 }); h.on.resize();
