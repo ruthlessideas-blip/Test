@@ -44,6 +44,9 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
+  .hub-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; background: #17352A; color: #A9F0CC; font-weight: 700; font-size: 14px; }
+  .hub-note:empty { display: none; }
+  .hub-note.bad { background: #44202A; color: #FFD0D6; }
   #hub {
     position: absolute; inset: 0; z-index: 2;
     overflow-y: auto; overflow-x: hidden;
@@ -163,6 +166,7 @@
       </div>
       <button class="iconbtn" id="hubSound" aria-label="Sound toggle">🔊</button>
     </div>
+    <p class="hub-note" id="hubNote" role="status"></p>
     <div class="cards" id="cards"></div>
     <p class="hub-foot">Best scores stay on this device. Works in airplane mode.</p>
   </section>
@@ -203,6 +207,11 @@
       if (v > STORE.get(k, 0)) STORE.set(k, v);
     }
   };
+
+  // Some browsers (private tabs, links opened inside another app) refuse to keep anything.
+  STORE.set("rta_test", 1);
+  const canSave = STORE.get("rta_test", 0) === 1;
+  STORE.drop("rta_test");
 
   let muted = !!STORE.get("rta_mute", false);
   let actx = null;
@@ -458,6 +467,8 @@
       if (kind === "dash") { e.hp = e.max = 14; e.r = 11; e.spd = 70; e.touch = 12; }
       if (kind === "tank") { e.hp = e.max = 70; e.r = 22; e.spd = 32; e.touch = 16; }
       if (kind === "boss") { e.hp = e.max = 420 + time * 4; e.r = 36; e.spd = 28; e.touch = 24; }
+      if (kind !== "boss") e.hp = e.max = Math.round(e.hp * (1 + time / 100));
+      e.spd *= 1 + Math.min(0.5, time / 240); // the longer you last, the tougher and faster they come
       enemies.push(e);
     }
 
@@ -562,7 +573,7 @@
       px = r.px; py = r.py; hp = r.hp; maxHp = r.maxHp; level = r.level; xp = r.xp; xpNeed = r.xpNeed; time = r.time; kills = r.kills;
       enemies = r.enemies; gems = r.gems; stats = r.stats; bossAt = r.bossAt; choosing = r.choosing;
     };
-    g.resumed = function () { if (choosing) offerUpgrades(); };
+    g.resumed = function () { invuln = 1.5; if (choosing) offerUpgrades(); }; // a moment to find your thumb
     g.reset = reset;
     g.resize = function () {};
 
@@ -584,7 +595,7 @@
       py += my * stats.speed * dt;
 
       spawnAcc += dt;
-      const interval = Math.max(0.16, 0.85 - time * 0.012);
+      const interval = Math.max(0.13, 0.75 - time * 0.012);
       while (spawnAcc > interval) {
         spawnAcc -= interval;
         const roll = Math.random();
@@ -713,7 +724,7 @@
           e.y += Math.sin(a) * e.spd * dt;
         }
         if (invuln <= 0 && dist(px, py, e.x, e.y) < e.r + 13) {
-          hp -= e.touch * 0.04; // per hit, so fast screens are not easier
+          hp -= e.touch * 0.07; // per hit, so fast screens are not easier
           invuln = 0.12;
           shake = Math.max(shake, 5);
           if (hp <= 0) { hp = 0; gameOver(); return; }
@@ -2401,20 +2412,20 @@
       const t = STORE.get("rta_horde_time", 0);
       const k = STORE.get("rta_horde_kills", 0);
       return t || k ? "<b>" + fmtTime(t) + "</b>" + k + " kills" : "<b>—</b>no run yet";
-    }, make: Horde },
+    }, at(r) { return fmtTime(r.time); }, make: Horde },
     { id: "rico", num: "02", name: "Pocket Ricochet", blurb: "Slingshot mini-golf · bank shots", accent: "#3DDCFF", best() {
       const s = STORE.get("rta_rico_streak", 0);
       return s ? "<b>" + s + "</b>best streak" : "<b>—</b>no streak yet";
-    }, make: Ricochet },
+    }, at(r) { return "hole " + r.hole; }, make: Ricochet },
     { id: "hill", num: "03", name: "Hill Drift", blurb: "Hill-climb flips · two thumb buttons", accent: "#FF6B45", best() {
       const d = STORE.get("rta_hill_dist", 0);
       const s = STORE.get("rta_hill_score", 0);
       return d || s ? "<b>" + Math.floor(d) + " m</b>" + s + " pts" : "<b>—</b>no run yet";
-    }, make: Hill },
+    }, at(r) { return Math.floor(r.distM) + " m"; }, make: Hill },
     { id: "jet", num: "04", name: "Canyon Jet 3D", blurb: "Perspective trench · rings and rocks", accent: "#5EE0A0", best() {
       const s = STORE.get("rta_jet_best", 0);
       return s ? "<b>" + Math.floor(s) + "</b>best score" : "<b>—</b>no run yet";
-    }, make: Jet },
+    }, at(r) { return Math.floor(r.score) + " points"; }, make: Jet },
     { id: "duel", num: "05", name: "Couch Duel", blurb: "Air hockey vs computer · quick-draw for two", accent: "#FF5D73", best() {
       const a = STORE.get("rta_hockey_won", 0);
       const b = STORE.get("rta_hockey_lost", 0);
@@ -2422,12 +2433,25 @@
     }, make: Duel }
   ];
 
+  // Where a saved run stands, in words, or "" when there is none.
+  function savedAt(gm) {
+    const r = STORE.get("rta_run_" + gm.id, null);
+    try { return r ? gm.at(r) : ""; } catch (e) { return ""; }
+  }
+
+  // The line above the cards. It says the run was saved, or that this browser cannot save.
+  function note(text) {
+    const el = document.getElementById("hubNote");
+    el.className = canSave ? "hub-note" : "hub-note bad";
+    el.textContent = canSave ? text : "This browser will not save your runs or scores. Open the link in Safari or Chrome, not a private tab.";
+  }
+
   function renderHub() {
     const cards = document.getElementById("cards");
     cards.innerHTML = GAMES.map(function (gm) {
       return '<button class="card" data-game="' + gm.id + '" style="--accent:' + gm.accent + '">' +
         '<div class="num">' + gm.num + '</div>' +
-        '<div><h2>' + gm.name + '</h2><p>' + (STORE.get("rta_run_" + gm.id, null) ? 'Run saved · tap to keep playing' : gm.blurb) + '</p></div>' +
+        '<div><h2>' + gm.name + '</h2><p>' + (savedAt(gm) ? 'Saved at ' + savedAt(gm) + ' · tap to keep playing' : gm.blurb) + '</p></div>' +
         '<div class="best">' + gm.best() + '</div></button>';
     }).join("");
     cards.querySelectorAll("[data-game]").forEach(function (btn) {
@@ -2444,6 +2468,7 @@
     if (!meta) return;
     if (current && current.onHide) current.onHide();
     currentId = id;
+    STORE.set("rta_open", id);
     hubEl.style.display = "none";
     playEl.classList.add("on");
     resize();
@@ -2465,6 +2490,10 @@
 
   function goHub() {
     saveRun();
+    const left = GAMES.find(function (x) { return x.id === currentId; });
+    const at = left && savedAt(left);
+    note(at ? left.name + " saved at " + at + "." : "");
+    STORE.drop("rta_open");
     if (current && current.onHide) current.onHide();
     SFX.engineStop();
     current = null;
@@ -2581,7 +2610,8 @@
     if (!document.hidden) { if (actx) actx.resume().catch(function () {}); return; }
     letGo();
     saveRun();
-    pause();
+    if (current && current.live && current.live()) pause("Your run is saved", "Pick up where you left off.");
+    else pause();
     if (actx) actx.suspend().catch(function () {});
   });
 
@@ -2596,8 +2626,12 @@
   }, { passive: false });
 
   syncSoundButtons();
+  note("");
   renderHub();
   resize();
+  // If the phone closed the app in the middle of a run, open that run again.
+  const last = GAMES.find(function (x) { return x.id === STORE.get("rta_open", null); });
+  if (last && savedAt(last)) openGame(last.id);
 
   window.__arcade = {
     open: openGame,

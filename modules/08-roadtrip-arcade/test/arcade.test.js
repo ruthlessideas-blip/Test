@@ -88,3 +88,12 @@ test('hockey: the computer plays its side and your finger only moves yours', () 
   const h = load(), g = h.open('duel'); g.look('startHockey()'); g.pointerDown({ id: 1, x: 100, y: 100 }); const y = g.look('m2.y'); assert.ok(g.look('m1.y') > 350); assert.equal(g.look('m2.y'), y);
   h.play(60, () => { assert.ok(g.look('m2.y') <= 318); return !g.look('winner'); }); assert.ok(g.look('p2') > 0, 'it scores on someone who stands still');
 });
+
+test('leaving says the run is saved, and closing the app mid-run reopens it', () => {
+  const h = load(), g = h.open('horde'); h.play(5.2); h.hub(); assert.equal(h.els.hubNote.textContent, 'Horde Survivor saved at 0:05.'); assert.match(h.els.cards.innerHTML, /Saved at 0:05/); assert.equal(load({ saved: { ...h.saved } }).current(), null, 'left on purpose: starts at the menu');
+  h.open('horde'); h.els.resume.onclick(); h.play(3); h.doc.hidden = true; h.on.visibilitychange(); assert.match(h.els.overlay.innerHTML, /Your run is saved/);
+  const again = load({ saved: { ...h.saved } }); assert.equal(again.current(), 'horde'); assert.match(again.els.overlay.innerHTML, /Your run is saved/);
+});
+test('a browser that cannot save says so', () => {
+  const h = load({ saved: new Proxy({}, { set() { throw new Error('blocked'); } }) }); assert.match(h.els.hubNote.textContent, /will not save/);
+});
