@@ -38,7 +38,7 @@ test('jet: a ring you are lined up with is drawn around the ship', () => {
   for (const [x, y] of [[0, 0], [1.5, 0.8], [-2, -0.6]]) { const g = load().open('jet'); g.look(`px = ${x}; py = ${y}; roll = 0.1`); const p = g.look(`project(${x}, ${y}, AT)`); assert.ok(Math.hypot(p.x - 195, p.y - 700 * 0.74) < 1); }
 });
 test('jet: flying through a ring scores, hitting a rock ends the run', () => {
-  for (const [kind, want] of [['ring', false], ['rock', true]]) { const h = load(), g = h.open('jet'); g.look(`objs = [{ kind: '${kind}', x: 0, y: 0, z: 20, r: 0.5, h: 1 }]`); h.play(0.4); assert.equal(g.look('dead'), want); assert.equal(g.look('rings'), want ? 0 : 1); }
+  for (const [kind, want] of [['ring', false], ['rock', true]]) { const h = load(), g = h.open('jet'); g.look(`objs = [{ kind: '${kind}', x: 0, y: 0, z: 20, r: 0.5, h: 1 }]`); h.play(0.7); assert.equal(g.look('dead'), want); assert.equal(g.look('rings'), want ? 0 : 1); }
 });
 test('duel: hockey reaches a winner, quick-draw punishes a false start', () => {
   const h = load(), g = h.open('duel'); g.look('startHockey()'); h.play(400, () => { g.look('if (serveT <= 0 && !winner) { puck.x = W / 2; puck.vx = 0; puck.vy = -700; m2.x = 40; m1.x = 40 }'); return !g.look('winner'); }); assert.equal(g.look('p1'), 7);
