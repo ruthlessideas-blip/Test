@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { load } from './harness.js';
+
+test('the page is one file with nothing fetched from elsewhere', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8').replaceAll('http://www.w3.org/2000/svg', '');
+  assert.doesNotMatch(page, /https?:\/\/|<script src/);
+});
+test('horde: sparks fade and a fast screen is not easier', () => {
+  const lasts = hz => { const h = load(), g = h.open('horde'); const t = h.play(200, () => { g.look('choosing = false'); return !g.look('dead'); }, hz); assert.ok(h.sparks().length < 300, `${h.sparks().length} sparks`); return t; };
+  const a = lasts(60), b = lasts(120); assert.ok(a < 200 && Math.abs(a - b) < a * 0.25, `${a} s and ${b} s`);
+});
+test('ricochet: nothing blocks the cup or the ball on any screen', () => {
+  for (const [W, H] of [[390, 700], [320, 480], [800, 320], [1280, 740]]) { const g = load({ W, H }).open('rico'); for (let n = 1; n <= 100; n++) { g.look(`buildHole(${n})`); assert.ok(g.look('playable()'), `hole ${n} at ${W}x${H}`); } }
+});
+test('ricochet: turning the phone keeps the strokes and the ball on the table', () => {
+  const h = load(), g = h.open('rico'); g.look('strokes = 4; ball.x = 300; ball.y = 600'); Object.assign(h.size, { W: 800, H: 320 }); h.on.resize();
+  assert.equal(g.look('strokes'), 4); assert.ok(g.look('ball.x > field.x && ball.x < field.x + field.w && ball.y > field.y && ball.y < field.y + field.h'));
+});
+test('ricochet: the aim line shows where the ball goes', () => {
+  const h = load(), g = h.open('rico'); const shown = g.look('preview(-0.2, -0.98, 700)'); g.look('ball.vx = -140; ball.vy = -686; moving = true');
+  let near = Infinity; const end = shown[20]; h.play(0.6, () => { near = Math.min(near, Math.hypot(g.look('ball.x') - end.x, g.look('ball.y') - end.y)); }); assert.ok(near < 14, `${near} px off`);
+});
+const drive = (h, g, sec, plan) => h.play(sec, () => { const c = g.look('car'); [h.keys.ArrowRight, h.keys.ArrowLeft] = plan(c); return !g.look('crashed'); });
+test('hill: a careful driver keeps going past the first 39 pickups', () => {
+  const h = load(), g = h.open('hill'); assert.equal(drive(h, g, 90, c => [c.grounded && c.vx < 260, !c.grounded && c.a > 0.5]), 90); assert.ok(g.look('distM') > 1900);
+});
+test('hill: flips can be landed', () => {
+  const h = load(), g = h.open('hill'); g.look('car.y -= 900; car.vx = 60');
+  drive(h, g, 6, c => { const turn = g.look('airRot'); return [!c.grounded && turn < 4.6 && c.va < 6, !c.grounded && turn >= 4.6 && c.va > 0.6]; });
+  assert.ok(g.look('flipScore') >= 500, `turned ${g.look('airRot')}, crashed ${g.look('crashed')}`);
+});
+test('hill: an empty tank ends the ride and says so', () => {
+  const h = load(), g = h.open('hill'); g.look('car.x = 400; fuel = 0; pickups.length = 0; dropped = 999'); h.play(60, () => !g.look('crashed')); assert.match(h.els.overlay.innerHTML, /Out of fuel/);
+});
+test('jet: a ring you are lined up with is drawn around the ship', () => {
+  for (const [x, y] of [[0, 0], [1.5, 0.8], [-2, -0.6]]) { const g = load().open('jet'); g.look(`px = ${x}; py = ${y}; roll = 0.1`); const p = g.look(`project(${x}, ${y}, AT)`); assert.ok(Math.hypot(p.x - 195, p.y - 700 * 0.74) < 1); }
+});
+test('jet: flying through a ring scores, hitting a rock ends the run', () => {
+  for (const [kind, want] of [['ring', false], ['rock', true]]) { const h = load(), g = h.open('jet'); g.look(`objs = [{ kind: '${kind}', x: 0, y: 0, z: 20, r: 0.5, h: 1 }]`); h.play(0.4); assert.equal(g.look('dead'), want); assert.equal(g.look('rings'), want ? 0 : 1); }
+});
+test('duel: hockey reaches a winner, quick-draw punishes a false start', () => {
+  const h = load(), g = h.open('duel'); g.look('startHockey()'); h.play(400, () => { g.look('if (serveT <= 0 && !winner) { puck.x = W / 2; puck.vx = 0; puck.vy = -700; m2.x = 40; m1.x = 40 }'); return !g.look('winner'); }); assert.equal(g.look('p1'), 7);
+  g.look('startDraw()'); g.pointerDown({ id: 1, x: 100, y: 650 }); assert.equal(g.look('draws2'), 1); assert.equal(g.look('draws1'), 0);
+});

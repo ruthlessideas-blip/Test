@@ -1,6 +1,6 @@
 # Ruthless Studio
 
-Seven separate apps in one repo. Each folder in `modules/` runs, builds and deploys alone. `index.html` in the root is the existing Ruthless Ideas site and is not part of the apps.
+Eight separate apps in one repo. Each folder in `modules/` runs, builds and deploys alone. `index.html` in the root is the existing Ruthless Ideas site and is not part of the apps.
 
 | # | Folder | Runs on | Dev port |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Seven separate apps in one repo. Each folder in `modules/` runs, builds and depl
 | 05 | `modules/05-second-brain` | Your computer (Git, SQLite, files) | 5105 |
 | 06 | `modules/06-broken-records` | Browser + Cloudflare Worker | 5106 |
 | 07 | `modules/07-light-plug` | Browser. Firmware needs PlatformIO | 5173 |
+| 08 | `modules/08-roadtrip-arcade` | Browser, works offline | 5108 |
 
 ## Commands
 - `npm run setup` installs the root and every module.

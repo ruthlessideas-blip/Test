@@ -1,0 +1,19 @@
+{
+  "build": true,
+  "start": [
+    "npx",
+    "vite",
+    "preview",
+    "--port",
+    "{port}",
+    "--strictPort"
+  ],
+  "routes": [
+    {
+      "name": "home",
+      "path": "/",
+      "expect": "[data-game=duel]",
+      "settle": 300
+    }
+  ]
+}

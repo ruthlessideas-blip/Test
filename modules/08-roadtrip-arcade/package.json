@@ -1,0 +1,8 @@
+{
+  "name": "roadtrip-arcade",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "dev": "vite --port 5108", "build": "vite build --base ./", "preview": "vite preview", "test": "node --test" },
+  "devDependencies": { "vite": "^7.0.0" }
+}
