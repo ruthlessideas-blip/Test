@@ -52,3 +52,27 @@ test('duel: hockey reaches a winner, quick-draw punishes a false start', () => {
   const h = load(), g = h.open('duel'); g.look('startHockey()'); h.play(400, () => { g.look('if (serveT <= 0 && !winner) { puck.x = W / 2; puck.vx = 0; puck.vy = -700; m2.x = 40; m1.x = 40 }'); return !g.look('winner'); }); assert.equal(g.look('p1'), 7);
   g.look('startDraw()'); g.pointerDown({ id: 1, x: 100, y: 650 }); assert.equal(g.look('draws2'), 1); assert.equal(g.look('draws1'), 0);
 });
+
+const best = (h, k) => JSON.parse(h.saved[k] ?? '0');
+const STEER = { horde: ['time', 'rta_horde_time', 'dead'], hill: ['distM', 'rta_hill_dist', 'crashed'], jet: ['score', 'rta_jet_best', 'dead'] };
+const cruise = (h, g, id, sec) => { h.keys.ArrowRight = id === 'hill'; h.play(sec, () => { if (id === 'jet') g.look('objs.length = 0'); }); };
+for (const [id, [score, key, over]] of Object.entries(STEER)) {
+  test(`${id}: the best climbs during the run, survives closing the app, and the run carries on`, () => {
+    const h = load({ saved: { [key]: '1' } }), g = h.open(id); cruise(h, g, id, 5); assert.ok(!g.look(over));
+    const live = g.look(score); assert.ok(live > 1 && best(h, key) > 1 && best(h, key) <= live, `${best(h, key)} of ${live}`);
+    h.on.pagehide(); assert.equal(best(h, key), live);
+    const again = load({ saved: { ...h.saved } }), r = again.open(id); assert.equal(r.look(score), live); again.play(1); assert.equal(r.look(score), live, 'waits for a tap');
+    again.els.resume.onclick(); cruise(again, r, id, 1); assert.ok(r.look(score) > live);
+  });
+  test(`${id}: dying keeps the higher score and clears the run`, () => {
+    const die = g => g.look(id === 'horde' ? 'gameOver()' : 'crash()');
+    for (const was of [1, 1e6]) { const h = load({ saved: { [key]: String(was) } }), g = h.open(id); cruise(h, g, id, 3); const got = g.look(score); die(g); h.play(0.1); assert.equal(best(h, key), Math.max(was, got)); assert.equal(h.saved[`rta_run_${id}`], undefined); assert.equal(/New best/.test(h.els.overlay.innerHTML), was === 1); }
+  });
+}
+test('ricochet: the hole, strokes and streak come back', () => {
+  const h = load(), g = h.open('rico'); g.look('holeNum = 4; streak = 3; buildHole(4); strokes = 2; ball.x = 100'); h.hub(); assert.equal(best(h, 'rta_rico_streak'), 3);
+  const r = h.open('rico'); assert.deepEqual([r.look('holeNum'), r.look('streak'), r.look('strokes'), Math.round(r.look('ball.x'))], [4, 3, 2, 100]);
+});
+test('a damaged saved run starts a fresh one', () => {
+  for (const id of ['horde', 'hill', 'jet', 'rico']) { const h = load({ saved: { [`rta_run_${id}`]: '{"a":1}' } }), g = h.open(id); h.play(1); assert.ok(g, id); assert.ok(!/null|NaN/.test(h.els.hudScore.textContent), `${id} ${h.els.hudScore.textContent}`); }
+});
