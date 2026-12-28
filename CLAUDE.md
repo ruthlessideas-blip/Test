@@ -23,6 +23,7 @@ Eight separate apps in one repo. Each folder in `modules/` runs, builds and depl
 - Every AI call goes through `shared/lib/ai.ts` (`src/lib/ai.ts` re-exports it). Roles are `fast`, `reasoning`, `vision` and `council`. To change a model, edit one line in `MODELS` or set `AI_MODEL_<ROLE>`.
 - 03 and 05 answer `/api/health` with `{"local": true}`. Without that, their pages show a "Needs your computer" notice.
 - 02 and 06 have live versions, the Workers `fitlink` and `broken-requests`. The code for those is not in this repo. Never deploy over them. Ask the owner to connect their source before changing backend logic in 02 or 06.
+- 01, 04, 07 and 08 are live as the Workers `peakdrop`, `ruthless-jet`, `light-plug` and `roadtrip-arcade`. Each serves only that module's `dist` folder. Pushing does not update them, so deploy again after a change when the owner asks.
 - Work on one module at a time. Run `verify`, update that module's `ARCHITECTURE.md`, then stop so the owner can pick the next one.
 - Keep changes inside one module folder so parallel worktrees do not conflict. Each module's pages are listed in its own `verify.json`.
 - For 04 and 05, do 3 to 5 screenshot-and-polish passes before calling visual work done.
